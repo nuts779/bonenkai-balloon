@@ -1,0 +1,392 @@
+/* 1280×720 の舞台に絵を置き、game.js が窓の大きさに合わせて拡大・縮小する。 */
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; background: #0b1a2e; overflow: hidden; }
+body { font-family: "Yu Gothic UI", "Meiryo", "Hiragino Sans", sans-serif; }
+
+#viewport { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+#stage {
+  position: relative; width: 1280px; height: 720px; flex: none;
+  overflow: hidden; color: #fff; user-select: none; transform-origin: center center;
+  --sky-top: #3f9be8; --sky-bottom: #c6e9ff;
+}
+#stage [hidden] { display: none !important; }
+
+/* ---------- 空と地上（風船が減るほど、空の色が変わり地上が近づく） ---------- */
+.sky { position: absolute; inset: 0; background: linear-gradient(180deg, var(--sky-top), var(--sky-bottom)); transition: filter 1.5s; }
+#stage[data-level="over"] { --sky-top: #0a2470; --sky-bottom: #4c9fe8; }   /* 最初より増えた: とても高い空 */
+#stage[data-level="high"] { --sky-top: #2f8fe6; --sky-bottom: #c6e9ff; }   /* 多い: 雲の上 */
+#stage[data-level="mid"]  { --sky-top: #58a8e8; --sky-bottom: #e6f4fb; }   /* 中くらい: 山の高さ */
+#stage[data-level="low"]  { --sky-top: #5b3a78; --sky-bottom: #ffb866; }   /* 少ない: 夕焼けの町のすぐ上 */
+#stage[data-scene="title"] { --sky-top: #6dbdf2; --sky-bottom: #eaf8ff; }
+
+/* 景色の絵。出番でないときは下へ隠しておく */
+.scenery { position: absolute; left: 0; bottom: 0; display: block; transform: translateY(110%); transition: transform 2.2s ease-in-out, filter 1.5s; }
+#stage[data-scene="play"][data-level="over"] #sc-cloudsea { transform: translateY(150px); }
+#stage[data-scene="play"][data-level="high"] #sc-cloudsea { transform: translateY(40px); }
+#stage[data-scene="play"][data-level="mid"] #sc-mountains { transform: translateY(0); }
+#stage[data-scene="play"][data-level="low"] #sc-mountains { transform: translateY(-70px); filter: sepia(0.5) saturate(1.3) brightness(0.8); }
+#stage[data-scene="play"][data-level="low"] #sc-town { transform: translateY(0); filter: brightness(0.85); }
+#stage[data-scene="gameover"] #sc-mountains { transform: translateY(-70px); filter: sepia(0.5) saturate(1.3) brightness(0.55); }
+#stage[data-scene="gameover"] #sc-town { transform: translateY(0); filter: brightness(0.6); }
+
+.clouds {
+  position: absolute; left: -80px; right: -80px; top: 0; height: 520px; opacity: 0.85;
+  background-image:
+    radial-gradient(ellipse 120px 34px at 12% 22%, #fff 60%, transparent 100%),
+    radial-gradient(ellipse 70px 26px at 17% 19%, #fff 60%, transparent 100%),
+    radial-gradient(ellipse 150px 38px at 78% 34%, #fff 60%, transparent 100%),
+    radial-gradient(ellipse 80px 30px at 73% 31%, #fff 60%, transparent 100%),
+    radial-gradient(ellipse 100px 28px at 45% 62%, #fff 60%, transparent 100%),
+    radial-gradient(ellipse 110px 30px at 94% 78%, #fff 60%, transparent 100%),
+    radial-gradient(ellipse 90px 26px at 4% 84%, #fff 60%, transparent 100%);
+  animation: drift 40s ease-in-out infinite alternate;
+  transition: opacity 1.5s;
+}
+#stage[data-level="over"] .clouds { opacity: 0.35; }
+#stage[data-level="low"] .clouds { opacity: 0.35; }
+@keyframes drift { from { translate: -50px 0; } to { translate: 50px 0; } }
+
+/* タイトルの地上（丘）。スタートすると下へ遠ざかる */
+.ground {
+  position: absolute; left: -40px; right: -40px; bottom: 0; height: 190px;
+  background:
+    radial-gradient(ellipse 300px 110px at 16% 62px, #5fb04a 99%, transparent 100%),
+    radial-gradient(ellipse 380px 130px at 55% 70px, #4f9f3f 99%, transparent 100%),
+    radial-gradient(ellipse 300px 100px at 90% 60px, #5fb04a 99%, transparent 100%),
+    linear-gradient(180deg, transparent 0, transparent 60px, #4a9a3c 60px, #2f6e2a 100%);
+  transition: transform 2.2s ease-in-out;
+}
+#stage:not([data-scene="title"]) .ground { transform: translateY(260px); }
+#stage[data-scene="gameover"] .sky { filter: brightness(0.6); }
+
+/* ---------- 写真の背景（風船の数で切り替える）。置き方は下の「チームごとの背景」 ---------- */
+/* 暗い空では、ひもを明るい色にする */
+#stage[data-scene="play"][data-level="over"] .strings line,
+#stage[data-scene="play"][data-level="low"] .strings line,
+#stage[data-scene="gameover"] .strings line { stroke: rgba(255, 255, 255, 0.7); }
+
+#flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity 0.6s; z-index: 60; }
+#flash.on { opacity: 1; }
+
+/* ---------- 気球（かご＋風船の束）。中の座標は「かごの上の真ん中」が 0,0 ---------- */
+.craft { position: absolute; left: 640px; top: 440px; --team: #2f5fd0; width: 0; height: 0; z-index: 5; transition: top 1.8s ease-in-out; }
+#stage[data-level="over"] .craft { top: 432px; }
+#stage[data-level="mid"] .craft { top: 455px; }
+#stage[data-level="low"] .craft { top: 470px; }
+#stage[data-scene="title"] .craft { top: 508px; }
+#stage[data-scene="gameover"] .craft { top: 548px; transition: top 1.6s cubic-bezier(0.55, 0, 1, 0.45); }   /* 風船が無くなって落ちる */
+#stage[data-scene] .craft.rise { top: -460px; transition: top 3.2s ease-in; }                              /* クリア: 空へ上がっていく */
+
+.craft-body { position: absolute; left: 0; top: 0; scale: var(--craft-scale, 1); animation: bob 4s ease-in-out infinite; }
+/* 2チームのとき、風船がすべて割れた側の気球は下へ落ちる */
+#stage[data-scene] .craft.fall { top: 860px; transition: top 1.6s cubic-bezier(0.55, 0, 1, 0.45); }
+#stage[data-scene="title"] .craft-body, #stage[data-scene="gameover"] .craft-body { animation: none; }
+@keyframes bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }
+
+.strings { position: absolute; left: 0; top: 0; overflow: visible; }
+.strings line { stroke: rgba(60, 55, 50, 0.5); stroke-width: 1.2; }
+
+.basket {
+  position: absolute; left: -36px; top: 0; width: 72px; height: 46px; z-index: 400;
+  border-radius: 6px 6px 14px 14px; border: 3px solid #5a3413;
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.16) 0, rgba(0, 0, 0, 0.16) 3px, transparent 3px, transparent 12px),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.14) 0, rgba(0, 0, 0, 0.14) 3px, transparent 3px, transparent 10px),
+    linear-gradient(180deg, #c98a42, #9a5f24);
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.25);
+}
+.basket::before { /* ふち */
+  content: ""; position: absolute; left: -7px; right: -7px; top: -6px; height: 10px;
+  border-radius: 5px; background: #6e3f17;
+}
+
+.balloons { position: absolute; left: 0; top: 0; }
+.balloon {
+  position: absolute; width: 62px; height: 76px; margin: -38px 0 0 -31px;
+  border-radius: 50% 50% 50% 50% / 44% 44% 56% 56%;
+  background: radial-gradient(circle at 34% 28%, #fff 0, hsl(var(--hue), 92%, 72%) 16%, hsl(var(--hue), 85%, 52%) 62%, hsl(var(--hue), 80%, 38%) 100%);
+  box-shadow: inset -6px -8px 12px rgba(0, 0, 0, 0.18);
+}
+.balloon::after { /* 結び目 */
+  content: ""; position: absolute; left: 50%; bottom: -7px; margin-left: -6px;
+  border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 9px solid hsl(var(--hue), 80%, 38%);
+}
+.balloon.in { animation: pop-in 0.4s; }
+.balloon.pop { animation: burst 0.22s forwards; }
+@keyframes pop-in { from { scale: 0.1; } 60% { scale: 1.3; } to { scale: 1; } }
+@keyframes burst {
+  0% { scale: 1; opacity: 1; }
+  40% { scale: 1.5; opacity: 1; filter: brightness(1.8); }
+  100% { scale: 1.9; opacity: 0; filter: brightness(2.5); }
+}
+
+/* 風船を割って回る鳥（かごと同じ座標の中を飛ぶ） */
+.bird {
+  position: absolute; left: 900px; top: -200px; width: 120px; height: 84px; z-index: 500; --dir: -1;
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.35));
+  opacity: 0; pointer-events: none;
+  transition-property: left, top, opacity; transition-duration: 0.2s; transition-timing-function: linear;
+}
+.bird.on { opacity: 1; }
+.bird svg { display: block; width: 120px; height: 84px; overflow: visible; }
+.bird.right { --dir: 1; }
+.bird.right svg { transform: scaleX(-1); }
+/* はばたき: 肩を軸に、翼を上げ下げする */
+.bird .wing { transform-origin: 46px 44px; animation: flap 0.15s ease-in-out infinite alternate; }
+.bird .wing.far { animation-delay: -0.03s; }
+@keyframes flap { from { transform: scaleY(1) rotate(-6deg); } to { transform: scaleY(-0.6) rotate(10deg); } }
+/* 突く: 進む向きへ頭から小さく踏みこむ */
+.bird.peck svg { animation: peck 0.12s ease-out; }
+@keyframes peck { 50% { translate: calc(var(--dir) * 9px) 3px; } }
+
+/* ---------- 進み具合・丸い札 ---------- */
+#progress { position: absolute; left: 24px; top: 16px; margin: 0; padding: 0; list-style: none; display: flex; gap: 6px; z-index: 20; }
+#progress li {
+  width: 44px; height: 44px; border-radius: 6px; font-size: 26px; font-weight: bold;
+  display: flex; align-items: center; justify-content: center;
+  background: #3a3524; color: #f5d76e; border: 2px solid #8a7a3a;
+}
+#progress li.now { background: #ff5fa2; color: #fff; border-color: #fff; }
+#progress li.done { opacity: 0.55; }
+#stage[data-scene="title"] #progress { display: none; }
+
+.badge {
+  position: absolute; right: 22px; width: 122px; height: 122px; border-radius: 50%; z-index: 20;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border: 4px solid #fff; text-shadow: 0 3px 0 rgba(0, 0, 0, 0.45); box-shadow: 0 6px 12px rgba(0, 0, 0, 0.25);
+}
+.badge span { font-size: 21px; font-weight: bold; line-height: 1; }
+.badge b { font-size: 50px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.badge.points { top: 322px; background: radial-gradient(circle at 35% 30%, #ffb14a, #e0531f); }
+.badge.diff { top: 186px; background: radial-gradient(circle at 35% 30%, #9d7bff, #4b2bb3); animation: pop-in 0.35s; }
+
+/* ---------- タイトル ---------- */
+#title-layer { position: absolute; inset: 0; z-index: 30; text-align: center; transition: opacity 0.8s; }
+#stage:not([data-scene="title"]) #title-layer { opacity: 0; pointer-events: none; }
+/* 丸くて太い文字を1文字ずつ色違いにし、白い太いふちを付ける（文字は game.js が1文字ずつ置く） */
+#game-title, #game-subtitle {
+  position: absolute; left: 0; right: 0; margin: 0; font-weight: 900; white-space: nowrap;
+  font-family: "HG丸ｺﾞｼｯｸM-PRO", "HGMaruGothicMPRO", "Hiragino Maru Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+  filter: drop-shadow(0 0 2px #f2b800) drop-shadow(0 0 2px #f2b800) drop-shadow(0 6px 4px rgba(0, 0, 0, 0.28));
+}
+#game-title { top: 4px; font-size: 94px; letter-spacing: 0.1em; }
+#game-subtitle { top: 122px; font-size: 30px; letter-spacing: 0.16em; font-family: "Arial Rounded MT Bold", "Segoe UI", "Arial", sans-serif; }
+/* 文字そのものを同じ色のふちで太らせ、その後ろに白い太いふちを重ねる */
+#game-title span, #game-subtitle span {
+  position: relative; display: inline-block; color: var(--c, #ff5fb0); rotate: var(--r, 0deg);
+  -webkit-text-stroke: 7px var(--c, #ff5fb0); paint-order: stroke fill;
+}
+#game-title span::before, #game-subtitle span::before {
+  content: attr(data-ch); position: absolute; left: 0; top: 0; z-index: -1;
+  color: #fff; -webkit-text-stroke: 26px #fff;
+}
+#game-subtitle span { -webkit-text-stroke-width: 2.5px; }
+#game-subtitle span::before { -webkit-text-stroke-width: 11px; }
+.title-lead { position: absolute; left: 0; right: 0; top: 646px; margin: 0; font-size: 22px; font-weight: bold; text-shadow: 0 2px 4px #000; }
+#btn-start {
+  position: absolute; left: 520px; top: 566px; width: 240px; height: 74px; border: 4px solid #fff; cursor: pointer;
+  border-radius: 999px; font-family: inherit; font-size: 38px; font-weight: bold; color: #fff;
+  background: linear-gradient(180deg, #ff7a5a, #d8341a); text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+  box-shadow: 0 6px 0 #8f1f0d, 0 10px 16px rgba(0, 0, 0, 0.35);
+}
+#btn-start:disabled { filter: grayscale(1); cursor: default; }
+.title-help { position: absolute; left: 0; right: 0; top: 676px; margin: 0; font-size: 18px; text-shadow: 0 2px 4px #000; }
+.title-note { position: absolute; left: 80px; right: 80px; bottom: 2px; margin: 0; font-size: 15px; color: #fff3b0; text-shadow: 0 2px 4px #000; }
+
+/* ---------- 問題 ---------- */
+#qbox {
+  position: absolute; left: 230px; width: 820px; top: 230px; z-index: 25;
+  background: #fff; color: #1a1a2e; border: 6px solid #f2b632; border-radius: 6px;
+  box-shadow: 0 0 0 4px #2f5fd0, 0 12px 26px rgba(0, 0, 0, 0.4);
+  padding: 22px 30px 30px; text-align: center;
+  transition: top 0.5s, opacity 0.3s, padding 0.5s;
+}
+#qbox.drop { top: 70px; opacity: 0; transition: none; }   /* 上から降りてくる前の位置 */
+#qbox.up { top: 66px; padding: 10px 30px 24px; }           /* 決定の後は上へ（気球が見えるように少し詰める） */
+#q-text { margin: 0; font-size: 40px; font-weight: bold; line-height: 1.4; overflow-wrap: anywhere; transition: font-size 0.5s; }
+#qbox.up #q-text { font-size: 34px; }
+#q-source { position: absolute; right: 14px; bottom: 6px; font-size: 15px; color: #666; }
+
+/* ---------- 下の操作と表示 ---------- */
+#answer-panel, #reveal-panel { position: absolute; left: 0; right: 0; bottom: 0; height: 200px; z-index: 25; }
+
+.pbox {
+  position: absolute; top: 12px; width: 300px; height: 82px; border-radius: 4px;
+  display: flex; align-items: center; padding: 0 16px; gap: 10px;
+  background: rgba(255, 255, 255, 0.95); font-weight: bold; box-shadow: 0 4px 8px rgba(0, 0, 0, 0.25);
+}
+.pbox span { font-size: 30px; }
+.pbox b { flex: 1; text-align: right; font-size: 64px; line-height: 1; color: #111; font-variant-numeric: tabular-nums; }
+.pbox i { font-style: normal; font-size: 40px; }
+.pbox.guess { left: 170px; border: 5px solid var(--team, #2f5fd0); color: var(--team, #2f5fd0); }
+.pbox.answer { left: 486px; border: 5px solid #e23b3b; color: #e23b3b; }
+
+#keys { position: absolute; left: 170px; top: 112px; display: flex; gap: 8px; align-items: center; }
+.key {
+  width: 64px; height: 64px; border-radius: 8px; border: 3px solid #fff; cursor: pointer;
+  font-family: inherit; font-size: 40px; font-weight: bold; color: #fff;
+  background: linear-gradient(180deg, #4d8dff, #1f4fc4); text-shadow: 0 2px 0 rgba(0, 0, 0, 0.4);
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.3);
+}
+.key:active { filter: brightness(1.3); }
+.key.round { width: 86px; height: 86px; border-radius: 50%; font-size: 28px; margin-left: 14px; }
+.key.go { background: radial-gradient(circle at 35% 30%, #ff7a7a, #c81e1e); }
+.key.del { background: radial-gradient(circle at 35% 30%, #6fb1ff, #1f4fc4); font-size: 22px; margin-left: 6px; }
+#answer-note {
+  position: absolute; left: 500px; top: 34px; margin: 0; font-size: 24px; font-weight: bold; color: #fff;
+  text-shadow: 0 0 6px #7a1010, 0 2px 0 #7a1010;
+}
+
+/* 0〜100% の棒 */
+#gauge {
+  position: absolute; left: 110px; right: 110px; top: 116px; height: 62px;
+  background: #1a1410 repeating-linear-gradient(90deg, transparent 0, transparent calc(10% - 2px), rgba(255, 255, 255, 0.22) calc(10% - 2px), rgba(255, 255, 255, 0.22) 10%);
+  border: 4px solid #3d7bff; border-radius: 4px; overflow: hidden; box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+}
+#gauge-guess { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(180deg, #ffd84a, #f5a800); }
+#gauge-answer { position: absolute; left: 0; top: 0; bottom: 0; width: 0; opacity: 0.88; background: hsl(40, 100%, 50%); border-right: 4px solid #fff; }
+.gauge-mark { position: absolute; top: 0; bottom: 0; left: 0; width: 5px; margin-left: -2px; background: var(--team, #2f5fd0); box-shadow: 0 0 0 2px #fff; }
+
+/* ---------- 案内・大きな文字 ---------- */
+#next-hint {
+  position: absolute; left: 802px; width: 372px; top: 548px; padding: 9px 0; text-align: center; z-index: 40; pointer-events: none;
+  font-size: 25px; font-weight: bold; color: #fff; border-radius: 999px; background: rgba(18, 48, 110, 0.82);
+  animation: blink 2s ease-in-out infinite;
+}
+@keyframes blink { 0%, 100% { opacity: 0.15; } 50% { opacity: 1; } }
+
+#banner {
+  position: absolute; left: 0; right: 0; top: 240px; text-align: center; z-index: 45; pointer-events: none;
+  font-size: 130px; font-weight: 900; letter-spacing: 0.08em; color: #fff7d1;
+  text-shadow: 0 0 34px #ffb347, 0 8px 0 #a2401a, 0 14px 22px rgba(0, 0, 0, 0.6);
+  animation: banner-in 0.35s;
+}
+#banner.over { color: #ffd0d0; text-shadow: 0 0 30px #ff3b3b, 0 8px 0 #5a0d0d; }
+#banner span { display: inline-block; animation: pop-in 0.3s; }
+@keyframes banner-in { from { scale: 0; opacity: 0; } to { scale: 1; opacity: 1; } }
+
+/* ---------- 結果 ---------- */
+#result {
+  position: absolute; left: 156px; right: 156px; top: 50px; bottom: 50px; z-index: 50;   /* 右の「のこり」の札に重ならない幅 */
+  background: rgba(10, 24, 60, 0.93); border: 4px solid #f2b632; border-radius: 16px; padding: 22px 34px; text-align: center;
+  animation: banner-in 0.3s;
+}
+#result h2 { margin: 0; font-size: 60px; color: #fff7d1; }
+#result p { margin: 4px 0 14px; font-size: 26px; }
+#result .result-scroll { max-height: 396px; overflow-y: auto; }
+#result table { width: 100%; border-collapse: collapse; font-size: 22px; background: #fff; color: #1a1a2e; }
+#result th, #result td { padding: 9px 12px; border: 1px solid #c9cfe0; }
+#result th { background: #e6ebf7; }
+#result td.q { text-align: left; overflow-wrap: anywhere; }
+#result td.perfect { color: #e0531f; font-weight: bold; }
+#btn-again {
+  margin-top: 20px; font-family: inherit; font-size: 30px; font-weight: bold; color: #fff; cursor: pointer;
+  background: #e0531f; border: 3px solid #fff; border-radius: 999px; padding: 10px 46px;
+}
+
+button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .craft-body, .clouds, #next-hint { animation: none !important; }
+  .bg-strip { transition: none !important; }
+}
+
+/* ---------- タイトルの小さいボタン（チーム数・問題を編集） ---------- */
+.title-sub {
+  position: absolute; top: 578px; width: 190px; height: 52px; border: 3px solid #fff; cursor: pointer;
+  border-radius: 999px; font-family: inherit; font-size: 22px; font-weight: bold; color: #fff;
+  background: linear-gradient(180deg, #4d8dff, #1f4fc4); text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+  box-shadow: 0 4px 0 #12306e, 0 8px 12px rgba(0, 0, 0, 0.3);
+}
+#btn-teams { left: 306px; }
+#btn-edit { left: 784px; }
+
+/* ---------- 入力の案内（2チームのときは、だれの番かを出す） ---------- */
+.team-name { display: none; }
+.pbox.waiting { opacity: 0.5; }
+.pbox.active { box-shadow: 0 0 0 5px #ffe14a, 0 4px 8px rgba(0, 0, 0, 0.25); }
+#answer-note.error { color: #ffe0e0; }
+#banner.small { font-size: 84px; top: 262px; }
+#banner.tiny { font-size: 58px; top: 276px; }
+
+/* ---------- 2チーム（左右に気球を並べる）。色は左がピンク、右が緑 ---------- */
+#stage[data-teams="2"] .t0 { --team: #d6338a; }
+#stage[data-teams="2"] .t1 { --team: #1c8f4e; }
+/* かごにチーム名の頭文字 */
+#stage[data-teams="2"] .basket::after {
+  content: attr(data-label); position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 30px; font-weight: 900; color: #fff; text-shadow: 0 0 4px #000, 0 2px 0 #000;
+}
+/* チームの名前と丸い札は、それぞれの気球の外側の下に置く */
+#stage[data-teams="2"] .team-name {
+  display: block; position: absolute; top: 388px; height: 32px; padding: 0 16px; z-index: 20;
+  border-radius: 999px; border: 2px solid #fff; background: var(--team); color: #fff;
+  font-size: 20px; font-weight: bold; line-height: 28px; white-space: nowrap; box-shadow: 0 3px 6px rgba(0, 0, 0, 0.3);
+}
+#stage[data-teams="2"] .t0 .team-name { left: 16px; }
+#stage[data-teams="2"] .t1 .team-name { right: 16px; }
+#stage[data-teams="2"] .badge { width: 92px; height: 92px; top: 426px; border-width: 3px; }
+#stage[data-teams="2"] .badge span { font-size: 16px; }
+#stage[data-teams="2"] .badge b { font-size: 38px; }
+#stage[data-teams="2"] .t0 .badge.points { left: 16px; right: auto; }
+#stage[data-teams="2"] .t0 .badge.diff { left: 116px; right: auto; }
+#stage[data-teams="2"] .t1 .badge.points { right: 16px; }
+#stage[data-teams="2"] .t1 .badge.diff { right: 116px; }
+/* 予想の枠を2つ並べる */
+#stage[data-teams="2"] .pbox span { font-size: 24px; white-space: nowrap; }
+#stage[data-teams="2"] .pbox b { font-size: 58px; }
+#stage[data-teams="2"] #answer-panel .pbox.t1 { left: 486px; }
+#stage[data-teams="2"] #answer-note { left: 806px; top: 38px; }
+#stage[data-teams="2"] #reveal-panel .pbox.t0 { left: 110px; }
+#stage[data-teams="2"] #reveal-panel .pbox.t1 { left: 426px; }
+#stage[data-teams="2"] #reveal-panel .pbox.answer { left: 742px; }
+#stage[data-teams="2"] .gauge-mark { width: 7px; margin-left: -3px; }
+#stage[data-teams="2"] #next-hint { left: 454px; top: 452px; }
+#stage[data-teams="2"] #result { left: 60px; right: 60px; }
+#stage[data-teams="2"] #result table { font-size: 19px; }
+
+/* ---------- 長い問題文・長い名前・問題数が多いとき ---------- */
+#q-text.long { font-size: 30px; }
+#qbox.up #q-text.long { font-size: 26px; }
+.pbox span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pbox b { flex: 1 0 auto; }
+#progress li.count { width: auto; padding: 0 16px; }
+
+/* ---------- チームごとの背景（1チームは全面、2チームは左右に分ける） ----------
+   写真 4 枚を上から「とても高い空・雲の上・山・夕焼けの町」の順に縦につなげ、
+   風船の数に合った1枚が見える位置まで、帯ごと上下に流す（減ると下の景色がせり上がる） */
+.bg-half { position: absolute; top: 0; height: 720px; width: 640px; overflow: hidden; opacity: 0; transition: opacity 1.5s, filter 1.5s; }
+.bg-half.t0 { left: 0; }
+.bg-half.t1 { left: 640px; }
+.bg-half.full { width: 1280px; }
+#stage:not([data-scene="title"]) .bg-half { opacity: 1; }
+.bg-half.out { filter: brightness(0.5); }
+/* 1枚は 880px（見えるのはまん中の 720px）。上下 80px ずつを次の写真と重ね、上の 80px をぼかしてつなぐ */
+.bg-strip { position: absolute; left: 0; top: 0; width: 100%; height: 3200px; transition: transform 2.4s cubic-bezier(0.45, 0, 0.25, 1); }
+.bg-half[data-level="over"] .bg-strip { transform: translateY(0); }
+.bg-half[data-level="high"] .bg-strip { transform: translateY(-800px); }
+.bg-half[data-level="mid"] .bg-strip { transform: translateY(-1600px); }
+.bg-half[data-level="low"] .bg-strip { transform: translateY(-2400px); }
+.photo {
+  position: absolute; left: 0; width: 100%; height: 880px; background-size: cover; background-position: center;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 80px); mask-image: linear-gradient(to bottom, transparent 0, #000 80px);
+}
+.ph-over { top: -80px; background-image: url("../img/bg-over.jpg"); }
+.ph-high { top: 720px; background-image: url("../img/bg-high.jpg"); }
+.ph-mid  { top: 1520px; background-image: url("../img/bg-mid.jpg"); }
+.ph-low  { top: 2320px; background-image: url("../img/bg-low.jpg"); }
+/* まん中の仕切り */
+#bg-halves::after {
+  content: ""; position: absolute; left: 638px; top: 0; width: 4px; height: 720px; opacity: 0; transition: opacity 1.5s;
+  background: rgba(255, 255, 255, 0.75); box-shadow: 0 0 8px rgba(0, 0, 0, 0.35);
+}
+#stage[data-teams="2"][data-scene="play"] #bg-halves::after { opacity: 1; }
+/* 気球の高さと、ひもの色もチームごとに */
+#stage[data-scene="play"][data-teams="2"] .craft[data-level="over"]:not(.rise):not(.fall) { top: 432px; }
+#stage[data-scene="play"][data-teams="2"] .craft[data-level="high"]:not(.rise):not(.fall) { top: 440px; }
+#stage[data-scene="play"][data-teams="2"] .craft[data-level="mid"]:not(.rise):not(.fall) { top: 455px; }
+#stage[data-scene="play"][data-teams="2"] .craft[data-level="low"]:not(.rise):not(.fall) { top: 470px; }
+#stage[data-scene="play"][data-teams="2"] .craft[data-level="high"] .strings line,
+#stage[data-scene="play"][data-teams="2"] .craft[data-level="mid"] .strings line { stroke: rgba(60, 55, 50, 0.5); }
+#stage[data-scene="play"][data-teams="2"] .craft[data-level="over"] .strings line,
+#stage[data-scene="play"][data-teams="2"] .craft[data-level="low"] .strings line { stroke: rgba(255, 255, 255, 0.7); }

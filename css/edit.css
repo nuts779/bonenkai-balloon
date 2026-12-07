@@ -1,0 +1,57 @@
+/* 問題と設定の編集画面（ゲームの上に全面で重ねる。ふつうのページとして縦に送れる） */
+#editor {
+  position: fixed; inset: 0; z-index: 100; overflow-y: auto;
+  background: #eef2f8; color: #1a1a2e; font-size: 16px; line-height: 1.6;
+}
+#editor[hidden] { display: none; }
+.ed-wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px 60px; }
+
+.ed-head {
+  position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 14px 0; background: #eef2f8; border-bottom: 2px solid #c9d3e6;
+}
+.ed-head h1 { margin: 0; font-size: 26px; }
+.ed-actions { display: flex; gap: 10px; }
+
+#editor button {
+  font-family: inherit; font-size: 16px; font-weight: bold; cursor: pointer;
+  padding: 9px 18px; border-radius: 8px; border: 2px solid #1f4fc4; background: #fff; color: #1f4fc4;
+}
+#editor button:hover { background: #e6edff; }
+#editor button.ed-main { background: #1f4fc4; color: #fff; }
+#editor button.ed-main:hover { background: #173c97; }
+#editor button.ed-small { padding: 4px 10px; font-size: 14px; margin: 0 2px; }
+#editor button:focus-visible, #editor input:focus-visible, #editor textarea:focus-visible, #editor select:focus-visible {
+  outline: 3px solid #f2b632; outline-offset: 1px;
+}
+#ed-reset { border-color: #b3261e !important; color: #b3261e !important; margin-left: 8px; }
+
+#ed-status { min-height: 28px; margin: 12px 0 0; padding: 6px 12px; border-radius: 6px; font-weight: bold; background: #dfe8fb; }
+#ed-status:empty { visibility: hidden; }
+#ed-status.error { background: #fde0de; color: #8c1d18; }
+
+#editor section { margin-top: 20px; padding: 16px 20px 20px; background: #fff; border: 1px solid #c9d3e6; border-radius: 10px; }
+#editor h2 { margin: 0 0 10px; font-size: 20px; }
+#editor h2 span { font-size: 15px; font-weight: normal; color: #55607a; }
+.ed-help { margin: 0 0 12px; font-size: 14px; color: #55607a; }
+
+.ed-fields { display: flex; flex-wrap: wrap; gap: 14px 28px; }
+.ed-fields label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: bold; }
+#editor input, #editor select, #editor textarea {
+  font-family: inherit; font-size: 16px; padding: 7px 9px; border: 1px solid #8f9bb5; border-radius: 6px; background: #fff; color: #1a1a2e;
+}
+#ed-name0, #ed-name1 { width: 170px; }
+#ed-count { width: 120px; }
+
+.ed-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+.ed-table th { text-align: left; font-size: 14px; padding: 6px; border-bottom: 2px solid #c9d3e6; white-space: nowrap; }
+.ed-table td { padding: 6px; vertical-align: top; border-bottom: 1px solid #e1e7f2; }
+.ed-table td.ed-no { width: 36px; padding-top: 14px; text-align: right; color: #55607a; font-variant-numeric: tabular-nums; }
+.ed-table td.ed-ops { white-space: nowrap; padding-top: 10px; }
+.ed-text { width: 100%; min-width: 320px; height: 62px; resize: vertical; }
+.ed-answer { width: 70px; text-align: right; }
+.ed-source { width: 210px; }
+.ed-year { width: 76px; }
+.ed-row-note { font-size: 14px; font-weight: bold; color: #b3261e; }
+.ed-table tr.bad td { background: #fff3f2; }
+.ed-table tr.bad .ed-text, .ed-table tr.bad .ed-answer, .ed-table tr.bad .ed-year { border-color: #b3261e; }
