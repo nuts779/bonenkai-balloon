@@ -395,3 +395,17 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
 #stage[data-scene="title"][data-teams="2"] .team-name { z-index: 35; cursor: pointer; }
 #stage[data-scene="title"][data-teams="2"] .team-name::after { content: " ✎"; }
 #stage[data-scene="title"][data-teams="2"] .team-name:hover { filter: brightness(1.2); }
+
+/* ---------- 設定1・設定2 の切り替え（タイトル画面の左下。選んでいる方が黄色） ---------- */
+.title-slot {
+  position: absolute; top: 578px; width: 112px; height: 52px; border: 3px solid #fff; cursor: pointer;
+  border-radius: 999px; font-family: inherit; font-size: 22px; font-weight: bold; color: #fff;
+  background: linear-gradient(180deg, #7d8798, #4a5263); text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+  box-shadow: 0 4px 0 #2c313c, 0 8px 12px rgba(0, 0, 0, 0.3);
+}
+.title-slot.on {
+  color: #3a2500; text-shadow: none; cursor: default;
+  background: linear-gradient(180deg, #ffe873, #f2b632); box-shadow: 0 4px 0 #a26f00, 0 8px 12px rgba(0, 0, 0, 0.3);
+}
+#btn-slot1 { left: 56px; }
+#btn-slot2 { left: 176px; }

@@ -26,7 +26,8 @@
   var Rules = window.QuizRules;
   var Store = window.QuizStore;
   var S = window.QUIZ_SETTINGS || {};
-  var saved = Store.load();          // 編集画面で保存した問題と設定（無ければ空）
+  var slot = Store.currentSlot();    // いま選んでいる設定（1 か 2）
+  var saved = Store.load();          // その設定に保存した問題と設定（無ければ空）
   var O = saved.options;
 
   function positiveInt(value, fallback, max) {
@@ -81,6 +82,7 @@
 
   // 編集画面（edit.js）に、いま使っている問題と設定を渡す
   window.QUIZ_CURRENT = {
+    slot: slot,
     questions: rawQuestions,
     usingSaved: usingSaved,
     options: {
@@ -111,7 +113,7 @@
     viewport: $('viewport'), stage: $('stage'), crafts: $('crafts'), teamUis: $('team-uis'), bgHalves: $('bg-halves'),
     progress: $('progress'),
     gameTitle: $('game-title'), gameSubtitle: $('game-subtitle'), btnStart: $('btn-start'),
-    btnTeams: $('btn-teams'), btnEdit: $('btn-edit'), titleNote: $('title-note'), titleHelp: $('title-help'),
+    btnSlots: [$('btn-slot1'), $('btn-slot2')], btnTeams: $('btn-teams'), btnEdit: $('btn-edit'), titleNote: $('title-note'), titleHelp: $('title-help'),
     qbox: $('qbox'), qText: $('q-text'), qSource: $('q-source'),
     answerPanel: $('answer-panel'), guessBoxes: $('guess-boxes'), keys: $('keys'), answerNote: $('answer-note'),
     revealPanel: $('reveal-panel'), revealBoxes: $('reveal-boxes'), revealAnswer: $('reveal-answer'),
@@ -558,7 +560,7 @@
   function renderTitleNote() {
     var notes = [];
     if (usingSaved) {
-      notes.push('★ この PC に保存した問題（' + allQuestions.length + ' 問）を使っています（js/questions.js は使いません。戻すときは「問題を編集」から）。');
+      notes.push('★ 設定' + slot + '：この PC に保存した問題（' + allQuestions.length + ' 問）を使っています（js/questions.js は使いません。戻すときは「問題を編集」から）。');
     }
     if (!questionsLoaded) {
       notes.push('js/questions.js を読めません。カンマ「,」の抜けや、引用符「\'」の閉じ忘れ・全角の記号がないか確かめてください。');
@@ -1018,6 +1020,22 @@
   buildKeys();
   buildTeams(settings.teams);
   el.btnStart.addEventListener('click', function (e) { e.stopPropagation(); startGame(); });
+  // 設定1・設定2 の切り替え。選んだ番号を覚えて読み直す（その設定のチーム名・問題になる）
+  el.btnSlots.forEach(function (btn, i) {
+    var n = i + 1;
+    btn.classList.toggle('on', n === slot);
+    btn.setAttribute('aria-pressed', n === slot ? 'true' : 'false');
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      btn.blur();
+      if (state.phase !== 'title' || editing() || n === slot) return;
+      if (!Store.setSlot(n)) {
+        window.alert('このブラウザーでは設定を切り替えられません（保存場所を使えません）。');
+        return;
+      }
+      window.location.reload();
+    });
+  });
   el.btnTeams.addEventListener('click', function (e) { e.stopPropagation(); el.btnTeams.blur(); toggleTeams(); });
   el.btnEdit.addEventListener('click', function (e) {
     e.stopPropagation();

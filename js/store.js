@@ -10,7 +10,8 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var KEY = 'bonenkai-balloon.v1';
+  var KEY = 'bonenkai-balloon.v1';          // 設定1 の保存先（設定2 は末尾に .slot2 を付ける）
+  var SLOT_KEY = 'bonenkai-balloon.slot';   // いま選んでいる設定の番号
   var MAX_TEXT = 80;     // 画面の問題の枠に収まる長さ
   var MAX_SOURCE = 100;
   var MAX_NAME = 8;
@@ -144,11 +145,41 @@
     }
   }
 
+  function keyOf(slot) {
+    return slot === 2 ? KEY + '.slot2' : KEY;
+  }
+
+  // いま選んでいる設定の番号（1 か 2。読めないときは 1）
+  function currentSlot(store) {
+    var s = store || storage();
+    if (!s) return 1;
+    try {
+      return s.getItem(SLOT_KEY) === '2' ? 2 : 1;
+    } catch (err) {
+      console.warn('選んでいる設定を読めません:', err);
+      return 1;
+    }
+  }
+
+  // 設定を選ぶ。覚えられたら true
+  function setSlot(slot, store) {
+    var s = store || storage();
+    if (!s) return false;
+    try {
+      s.setItem(SLOT_KEY, slot === 2 ? '2' : '1');
+      return true;
+    } catch (err) {
+      console.warn('選んだ設定を覚えられません:', err);
+      return false;
+    }
+  }
+
+  // いま選んでいる設定の中身を読む
   function load(store) {
     var s = store || storage();
     if (!s) return parseSaved('');
     try {
-      return parseSaved(s.getItem(KEY));
+      return parseSaved(s.getItem(keyOf(currentSlot(s))));
     } catch (err) {
       console.warn('保存した問題を読めません:', err);
       return parseSaved('');
@@ -160,7 +191,7 @@
     var s = store || storage();
     if (!s) return false;
     try {
-      s.setItem(KEY, toSavedText(questions, options));
+      s.setItem(keyOf(currentSlot(s)), toSavedText(questions, options));
       return true;
     } catch (err) {
       console.warn('保存できません:', err);
@@ -188,6 +219,8 @@
     parseSaved: parseSaved,
     toSavedText: toSavedText,
     toFileText: toFileText,
+    currentSlot: currentSlot,
+    setSlot: setSlot,
     load: load,
     save: save,
     saveOptions: saveOptions

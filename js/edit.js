@@ -167,10 +167,11 @@
     if (!el.editor.hidden) return;   // すでに開いているときは、書きかけを消さない
     var cur = window.QUIZ_CURRENT;
     fill(cur.questions, cur.options);
+    document.getElementById('ed-title').textContent = '設定' + cur.slot + ' の問題と設定の編集';
     dirty = false;
     setStatus(cur.usingSaved
-      ? 'いまは、この画面で保存した問題を使っています。'
-      : 'いまは、js/questions.js の問題を使っています。ここで保存すると、保存した問題が使われます。', false);
+      ? '設定' + cur.slot + ' を編集しています（もう一方の設定は変わりません）。いまは、この画面で保存した問題を使っています。'
+      : '設定' + cur.slot + ' を編集しています（もう一方の設定は変わりません）。いまは、js/questions.js の問題を使っています。ここで保存すると、保存した問題が使われます。', false);
     document.body.classList.add('editing');
     stage.inert = true;   // 後ろのゲームのボタンに、Tab キーで届かないようにする
     el.editor.hidden = false;
@@ -225,7 +226,7 @@
   });
 
   el.reset.addEventListener('click', function () {
-    if (!window.confirm('この画面で保存した問題と設定（チームの数・名前・問題の数・順番）を消して、js フォルダの questions.js と settings.js の内容に戻します。元に戻せません。よろしいですか？')) return;
+    if (!window.confirm('設定' + window.QUIZ_CURRENT.slot + ' に保存した問題と設定（チームの数・名前・問題の数・順番）を消して、js フォルダの questions.js と settings.js の内容に戻します。元に戻せません。よろしいですか？')) return;
     if (!Store.save(null, {})) {
       setStatus('保存した問題を消せませんでした。', true);
       return;
