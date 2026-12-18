@@ -163,6 +163,11 @@
     checkRows();
   }
 
+  // いま選んでいる設定の、最初の問題のファイル名
+  function fileName() {
+    return window.QUIZ_CURRENT.slot === 2 ? 'questions2.js' : 'questions.js';
+  }
+
   function open() {
     if (!el.editor.hidden) return;   // すでに開いているときは、書きかけを消さない
     var cur = window.QUIZ_CURRENT;
@@ -171,7 +176,7 @@
     dirty = false;
     setStatus(cur.usingSaved
       ? '設定' + cur.slot + ' を編集しています（もう一方の設定は変わりません）。いまは、この画面で保存した問題を使っています。'
-      : '設定' + cur.slot + ' を編集しています（もう一方の設定は変わりません）。いまは、js/questions.js の問題を使っています。ここで保存すると、保存した問題が使われます。', false);
+      : '設定' + cur.slot + ' を編集しています（もう一方の設定は変わりません）。いまは、js/' + fileName() + ' の問題を使っています。ここで保存すると、保存した問題が使われます。', false);
     document.body.classList.add('editing');
     stage.inert = true;   // 後ろのゲームのボタンに、Tab キーで届かないようにする
     el.editor.hidden = false;
@@ -191,7 +196,7 @@
     var data = collect();
     if (!data) return;
     if (!Store.save(data.questions, data.options)) {
-      setStatus('このブラウザーには保存できませんでした。「問題をファイルに書き出す」で書き出し、js フォルダの questions.js と置き換えてください。', true);
+      setStatus('このブラウザーには保存できませんでした。「問題をファイルに書き出す」で書き出し、js フォルダの ' + fileName() + ' と置き換えてください。', true);
       return;
     }
     dirty = false;
@@ -213,20 +218,25 @@
   el.exportBtn.addEventListener('click', function () {
     var data = collect();
     if (!data) return;
-    var blob = new Blob([Store.toFileText(data.questions)], { type: 'text/javascript;charset=utf-8' });
+    // 設定2 は questions2.js（変数の名前も 2 用）にして書き出す
+    var fileText = Store.toFileText(data.questions);
+    if (window.QUIZ_CURRENT.slot === 2) {
+      fileText = fileText.replace('window.QUIZ_QUESTIONS = [', 'window.QUIZ_QUESTIONS_2 = [').replace('questions.js と置き換えて', 'questions2.js と置き換えて');
+    }
+    var blob = new Blob([fileText], { type: 'text/javascript;charset=utf-8' });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url;
-    a.download = 'questions.js';
+    a.download = fileName();
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-    setStatus('questions.js を書き出しました（ダウンロードのフォルダに入ります）。js フォルダの questions.js と置き換えると、ほかの PC でも同じ問題になります。', false);
+    setStatus(fileName() + ' を書き出しました（ダウンロードのフォルダに入ります）。js フォルダの ' + fileName() + ' と置き換えると、ほかの PC でも同じ問題になります。', false);
   });
 
   el.reset.addEventListener('click', function () {
-    if (!window.confirm('設定' + window.QUIZ_CURRENT.slot + ' に保存した問題と設定（チームの数・名前・問題の数・順番）を消して、js フォルダの questions.js と settings.js の内容に戻します。元に戻せません。よろしいですか？')) return;
+    if (!window.confirm('設定' + window.QUIZ_CURRENT.slot + ' に保存した問題と設定（チームの数・名前・問題の数・順番）を消して、js フォルダの ' + fileName() + ' と settings.js の内容に戻します。元に戻せません。よろしいですか？')) return;
     if (!Store.save(null, {})) {
       setStatus('保存した問題を消せませんでした。', true);
       return;

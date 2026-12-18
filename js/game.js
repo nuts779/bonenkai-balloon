@@ -68,9 +68,12 @@
   // 編集画面で保存した問題があれば、そちらを使う。無ければ js/questions.js。
   // questions.js に書き間違い（カンマ抜けなど）があると、一覧そのものが読めない
   var usingSaved = Array.isArray(saved.questions);
-  var fileLoaded = Array.isArray(window.QUIZ_QUESTIONS);
+  // 設定1 は js/questions.js、設定2 は js/questions2.js が最初の問題
+  var fileName = slot === 2 ? 'js/questions2.js' : 'js/questions.js';
+  var fileQuestions = slot === 2 ? window.QUIZ_QUESTIONS_2 : window.QUIZ_QUESTIONS;
+  var fileLoaded = Array.isArray(fileQuestions);
   var questionsLoaded = usingSaved || fileLoaded;
-  var rawQuestions = usingSaved ? saved.questions : (fileLoaded ? window.QUIZ_QUESTIONS : []);
+  var rawQuestions = usingSaved ? saved.questions : (fileLoaded ? fileQuestions : []);
   var validOnes = Rules.validQuestions(rawQuestions);
   var allQuestions = Rules.uniqueByText(validOnes);
   var unusableRows = [];   // 使えない行が上から何番目か
@@ -560,10 +563,10 @@
   function renderTitleNote() {
     var notes = [];
     if (usingSaved) {
-      notes.push('★ 設定' + slot + '：この PC に保存した問題（' + allQuestions.length + ' 問）を使っています（js/questions.js は使いません。戻すときは「問題を編集」から）。');
+      notes.push('★ 設定' + slot + '：この PC に保存した問題（' + allQuestions.length + ' 問）を使っています（' + fileName + ' は使いません。戻すときは「問題を編集」から）。');
     }
     if (!questionsLoaded) {
-      notes.push('js/questions.js を読めません。カンマ「,」の抜けや、引用符「\'」の閉じ忘れ・全角の記号がないか確かめてください。');
+      notes.push(fileName + ' を読めません。カンマ「,」の抜けや、引用符「\'」の閉じ忘れ・全角の記号がないか確かめてください。');
     } else if (allQuestions.length === 0) {
       notes.push('使える問題がありません。「問題を編集」から問題を足してください。');
     } else if (allQuestions.length < settings.questionsPerGame) {
@@ -575,9 +578,6 @@
     }
     if (duplicateCount > 0) {
       notes.push('同じ問題文の行が ' + duplicateCount + ' 行あります（1つだけ使います）。');
-    }
-    if (noSourceCount > 0) {
-      notes.push('出典が書かれていない問題が ' + noSourceCount + ' 問あります。');
     }
     el.titleNote.textContent = notes.join(' ');
     el.btnStart.disabled = allQuestions.length === 0;
