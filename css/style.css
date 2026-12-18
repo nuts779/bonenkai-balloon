@@ -390,3 +390,8 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
 #stage[data-scene="play"][data-teams="2"] .craft[data-level="mid"] .strings line { stroke: rgba(60, 55, 50, 0.5); }
 #stage[data-scene="play"][data-teams="2"] .craft[data-level="over"] .strings line,
 #stage[data-scene="play"][data-teams="2"] .craft[data-level="low"] .strings line { stroke: rgba(255, 255, 255, 0.7); }
+
+/* タイトル画面では、チーム名を押して変えられる（タイトルの層より手前に出す） */
+#stage[data-scene="title"][data-teams="2"] .team-name { z-index: 35; cursor: pointer; }
+#stage[data-scene="title"][data-teams="2"] .team-name::after { content: " ✎"; }
+#stage[data-scene="title"][data-teams="2"] .team-name:hover { filter: brightness(1.2); }

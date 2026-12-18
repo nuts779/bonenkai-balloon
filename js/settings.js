@@ -11,7 +11,7 @@ window.QUIZ_SETTINGS = {
   startMin: 10,                  // タイトル画面で選べる下限
   startMax: 100,                 // タイトル画面で選べる上限
   startStep: 10,                 // ↑↓ で変わる幅
-  perfectBonus: 10,              // ぴったりのときに増える数
+  perfectBonus: 0,               // ぴったりのときに増える数（0 なら増えない。PERFECT! の表示だけ出る）
   revealSeconds: 6,              // 正解の棒がじわじわ伸びる時間（秒）。短くすると早く正解が出る
   sound: true                    // 音を鳴らすか（true / false）
 };

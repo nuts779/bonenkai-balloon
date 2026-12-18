@@ -50,7 +50,9 @@
     startMin: positiveInt(S.startMin, 10, 300),
     startMax: positiveInt(S.startMax, 100, 300),
     startStep: positiveInt(S.startStep, 10, 300),
-    perfectBonus: positiveInt(S.perfectBonus, 10, 100),
+    // ぴったりのときに増える数。0 なら増えない（書いていない・おかしな値のときも 0）
+    perfectBonus: typeof S.perfectBonus === 'number' && Number.isInteger(S.perfectBonus) && S.perfectBonus > 0
+      ? Math.min(S.perfectBonus, 100) : 0,
     revealMs: positiveInt(S.revealSeconds, 6, 60) * 1000,
     sound: S.sound !== false
   };
@@ -109,7 +111,7 @@
     viewport: $('viewport'), stage: $('stage'), crafts: $('crafts'), teamUis: $('team-uis'), bgHalves: $('bg-halves'),
     progress: $('progress'),
     gameTitle: $('game-title'), gameSubtitle: $('game-subtitle'), btnStart: $('btn-start'),
-    btnTeams: $('btn-teams'), btnEdit: $('btn-edit'), titleNote: $('title-note'),
+    btnTeams: $('btn-teams'), btnEdit: $('btn-edit'), titleNote: $('title-note'), titleHelp: $('title-help'),
     qbox: $('qbox'), qText: $('q-text'), qSource: $('q-source'),
     answerPanel: $('answer-panel'), guessBoxes: $('guess-boxes'), keys: $('keys'), answerNote: $('answer-note'),
     revealPanel: $('reveal-panel'), revealBoxes: $('reveal-boxes'), revealAnswer: $('reveal-answer'),
@@ -275,7 +277,9 @@
       el.bgHalves.appendChild(bg);
 
       var ui = make('div', 'team-ui t' + i);
-      ui.appendChild(make('div', 'team-name', name));
+      var nameEl = make('div', 'team-name', name);
+      nameEl.addEventListener('click', renameHandler(i));   // タイトル画面で押すと、名前を変えられる
+      ui.appendChild(nameEl);
       var badgeDiff = make('div', 'badge diff');
       badgeDiff.hidden = true;
       badgeDiff.appendChild(make('span', '', '誤差'));
@@ -495,6 +499,8 @@
     });
     applyLevels('high');
     el.btnTeams.textContent = 'チーム数：' + teams.length;
+    el.titleHelp.textContent = 'クリックかスペースキーでスタート　／　↑↓ で最初の風船の数を変える' +
+      (teams.length > 1 ? '　／　チーム名を押すと名前を変えられる' : '');
     renderTitleNote();
     el.btnStart.focus();
   }
@@ -510,6 +516,30 @@
       showPoints(T, next);
     });
     beep(delta > 0 ? 700 : 500, 80, 'square', 0.04);
+  }
+
+  // タイトル画面でチーム名を押したら、名前を聞いて変える（この PC に覚えておく）
+  function renameHandler(index) {
+    return function (e) {
+      e.stopPropagation();
+      if (state.phase !== 'title' || editing()) return;
+      var answer = window.prompt((index === 0 ? '左' : '右') + 'のチームの名前を入れてください（' + Store.MAX_NAME + ' 文字まで）', settings.teamNames[index]);
+      if (answer === null) return;   // キャンセル
+      var names = settings.teamNames.slice();
+      names[index] = answer;
+      var cleaned = Store.cleanOptions({ teamNames: names }).teamNames;
+      if (!cleaned) {
+        window.alert('名前を1文字以上入れてください。');
+        return;
+      }
+      settings.teamNames = cleaned;
+      window.QUIZ_CURRENT.options.teamNames = cleaned.slice();
+      if (!Store.saveOptions({ teamNames: cleaned })) {
+        console.warn('チームの名前を保存できませんでした（開き直すと元の名前に戻ります）');
+      }
+      buildTeams(teams.length);
+      goTitle();
+    };
   }
 
   // タイトル画面で、1チームと2チームを切り替える（選んだ数はこの PC に覚えておく）
